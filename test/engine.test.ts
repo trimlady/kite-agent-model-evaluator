@@ -48,6 +48,10 @@ function runTests() {
   const expiredReceipt = handler.generateReceipt(expiredRequirement);
   assert.strictEqual(handler.verifyReceipt(expiredReceipt, expiredRequirement), false);
 
+  // Test 2c: Receipt whose amount does not match the requirement must not verify
+  const tamperedReceipt = { ...receipt, amount: requirement.amount + 1n };
+  assert.strictEqual(handler.verifyReceipt(tamperedReceipt, requirement), false);
+
   // Test 3: Verified operation processing
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");

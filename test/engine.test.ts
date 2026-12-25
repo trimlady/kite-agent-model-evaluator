@@ -52,6 +52,13 @@ function runTests() {
   const tamperedReceipt = { ...receipt, amount: requirement.amount + 1n };
   assert.strictEqual(handler.verifyReceipt(tamperedReceipt, requirement), false);
 
+  // Test 2d: Receipt whose payee does not match the requirement must not verify
+  const wrongPayeeRequirement: X402PaymentRequirement = {
+    ...requirement,
+    payee: "0x3333333333333333333333333333333333333333",
+  };
+  assert.strictEqual(handler.verifyReceipt(receipt, wrongPayeeRequirement), false);
+
   // Test 3: Verified operation processing
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");

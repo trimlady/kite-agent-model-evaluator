@@ -3,9 +3,24 @@ import { AgentModelEvaluator } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+/**
+ * End-to-end smoke tests for the kite-agent-model-evaluator package.
+ *
+ * The suite exercises three cooperating pieces of the system:
+ *
+ * 1. `AgentModelEvaluator` — operation lifecycle (PENDING -> VERIFIED) and
+ *    aggregate stats reporting.
+ * 2. `X402PaymentHandler` — receipt generation plus verification, including
+ *    negative cases (expired requirement, tampered amount, mismatched payee).
+ * 3. Wiring between the two — a verified receipt unlocks a VERIFIED operation.
+ *
+ * Usage: `npm test` (or `ts-node test/engine.test.ts`). The script exits non-zero
+ * via `assert` if any expectation fails.
+ */
 function runTests() {
   console.log("Running test suite for kite-agent-model-evaluator...");
 
+  // Shared configuration for the evaluator under test.
   const config = {
     agentId: "test-agent-001",
     accountAddress: "0x1111111111111111111111111111111111111111",
@@ -18,11 +33,13 @@ function runTests() {
   engine.initialize();
 
   // Test 1: Operation processing
+  // A freshly submitted operation should be PENDING and carry a generated id.
   const op = engine.processOperation({ action: "test_inference", query: "kite-protocol" });
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
 
   // Test 2: x402 receipt generation & verification
+  // Build a payment requirement the handler can satisfy.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
@@ -35,11 +52,14 @@ function runTests() {
     expiry: Date.now() + 60000,
   };
 
+  // A generated receipt should be attributed to the configured payer and verify
+  // against the requirement it was produced from.
   const receipt = handler.generateReceipt(requirement);
   assert.strictEqual(receipt.payer, config.accountAddress);
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 2b: Expired payment requirement must not verify
+  // Verification must reject a requirement whose expiry is in the past.
   const expiredRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-expired",
@@ -49,10 +69,12 @@ function runTests() {
   assert.strictEqual(handler.verifyReceipt(expiredReceipt, expiredRequirement), false);
 
   // Test 2c: Receipt whose amount does not match the requirement must not verify
+  // Any drift between the receipt amount and the requirement amount is rejected.
   const tamperedReceipt = { ...receipt, amount: requirement.amount + 1n };
   assert.strictEqual(handler.verifyReceipt(tamperedReceipt, requirement), false);
 
   // Test 2d: Receipt whose payee does not match the requirement must not verify
+  // A receipt bound to a different payee cannot satisfy this requirement.
   const wrongPayeeRequirement: X402PaymentRequirement = {
     ...requirement,
     payee: "0x3333333333333333333333333333333333333333",
@@ -60,6 +82,8 @@ function runTests() {
   assert.strictEqual(handler.verifyReceipt(receipt, wrongPayeeRequirement), false);
 
   // Test 3: Verified operation processing
+  // Supplying a valid receipt transitions the operation to VERIFIED, and stats
+  // should reflect one verified record out of two total records.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 

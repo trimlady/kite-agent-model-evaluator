@@ -9,13 +9,17 @@ import { X402PaymentRequirement } from "../src/types";
  * The suite exercises three cooperating pieces of the system:
  *
  * 1. `AgentModelEvaluator` — operation lifecycle (PENDING -> VERIFIED) and
- *    aggregate stats reporting.
+ *    aggregate stats reporting. A freshly submitted operation must be PENDING
+ *    with a generated `op_` id; supplying a valid receipt must transition it to
+ *    VERIFIED and increment `verifiedCount` in `getStats()`.
  * 2. `X402PaymentHandler` — receipt generation plus verification, including
  *    negative cases (expired requirement, tampered amount, mismatched payee).
+ *    A receipt is only valid when it matches the requirement it was produced
+ *    from and that requirement has not expired.
  * 3. Wiring between the two — a verified receipt unlocks a VERIFIED operation.
  *
  * Usage: `npm test` (or `ts-node test/engine.test.ts`). The script exits non-zero
- * via `assert` if any expectation fails.
+ * via `assert` if any expectation fails, so it can be used directly in CI.
  */
 function runTests() {
   console.log("Running test suite for kite-agent-model-evaluator...");
@@ -59,7 +63,8 @@ function runTests() {
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 2b: Expired payment requirement must not verify
-  // Verification must reject a requirement whose expiry is in the past.
+  // Verification must reject a requirement whose expiry is in the past, even
+  // when the receipt was generated from that same requirement.
   const expiredRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-expired",

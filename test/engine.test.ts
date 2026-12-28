@@ -42,6 +42,21 @@ function runTests() {
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
 
+  // Test 1b: Boundary check for an empty operation payload
+  // Submitting an operation with no action/query must still be defensively
+  // handled: it should yield a PENDING record with a generated `op_` id rather
+  // than throwing or producing a blank identifier.
+  const emptyOp = engine.processOperation({});
+  assert.strictEqual(emptyOp.status, "PENDING");
+  assert.ok(emptyOp.id.startsWith("op_"));
+  assert.ok(emptyOp.id.length > "op_".length);
+
+  // Test 1c: Consecutive operations must receive distinct ids so that
+  // aggregate record counting remains accurate.
+  const nextOp = engine.processOperation({ action: "second_inference" });
+  assert.notStrictEqual(nextOp.id, emptyOp.id);
+  assert.notStrictEqual(nextOp.id, op.id);
+
   // Test 2: x402 receipt generation & verification
   // Build a payment requirement the handler can satisfy.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
@@ -88,12 +103,13 @@ function runTests() {
 
   // Test 3: Verified operation processing
   // Supplying a valid receipt transitions the operation to VERIFIED, and stats
-  // should reflect one verified record out of two total records.
+  // should reflect one verified record out of four total records (op, emptyOp,
+  // nextOp, verifiedOp).
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
   const stats = engine.getStats();
-  assert.strictEqual(stats.totalRecords, 2);
+  assert.strictEqual(stats.totalRecords, 4);
   assert.strictEqual(stats.verifiedCount, 1);
 
   console.log("✅ All kite-agent-model-evaluator test assertions passed successfully!");

@@ -81,6 +81,40 @@ const result = engine.processOperation({
 console.log("Execution Digest:", result.payloadDigest);
 ```
 
+### 🛡️ Configuration Validation
+
+Evaluator configuration is validated by a small exported type guard before the engine starts. It narrows the input to the expected shape and produces a consistent, actionable error message when a field is missing or malformed:
+
+```typescript
+export interface EvaluatorConfig {
+  agentId: string;
+  accountAddress: string;
+  rpcEndpoint: string;
+  settlementThreshold: bigint;
+  timeoutMs: number;
+}
+
+export function isValidConfig(value: unknown): value is EvaluatorConfig {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.agentId === "string" &&
+    candidate.agentId.length > 0 &&
+    typeof candidate.accountAddress === "string" &&
+    candidate.accountAddress.length > 0 &&
+    typeof candidate.rpcEndpoint === "string" &&
+    candidate.rpcEndpoint.length > 0 &&
+    typeof candidate.settlementThreshold === "bigint" &&
+    typeof candidate.timeoutMs === "number" &&
+    candidate.timeoutMs > 0
+  );
+}
+
+if (!isValidConfig(config)) {
+  throw new Error("Invalid evaluator config: expected non-empty agentId, accountAddress, rpcEndpoint, positive timeoutMs and bigint settlementThreshold");
+}
+```
+
 ---
 
 ## 🧪 Testing

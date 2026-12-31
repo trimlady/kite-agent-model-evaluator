@@ -77,6 +77,8 @@ export class X402PaymentHandler {
   public verifyReceipt(receipt: X402Receipt, req: X402PaymentRequirement): boolean {
     if (!receipt || !req) return false;
     if (!receipt.payee || !req.payee) return false;
+    if (receipt.amount === undefined || receipt.amount === null) return false;
+    if (!req.nonce || !receipt.receiptId) return false;
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;
     if (receipt.amount < req.amount) return false;
     if (!Number.isFinite(req.expiry) || req.expiry <= 0) return false;
